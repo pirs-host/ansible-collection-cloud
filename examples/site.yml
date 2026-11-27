@@ -1,0 +1,43 @@
+---
+# Order two servers into a project, tag them, set a firewall, wait for them. The key comes from the environment:
+#   export PIRS_API_KEY=pirs_...
+- name: Order servers
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: SSH key of the account (goes on every new server)
+      pirs.cloud.ssh_key:
+        name: deploy
+        public_key: "{{ lookup('ansible.builtin.file', ssh_pub | default('~/.ssh/id_ed25519.pub')) }}"
+
+    - name: Project
+      pirs.cloud.project:
+        name: Shop
+        color: teal
+
+    - name: Servers
+      pirs.cloud.server:
+        name: "app-{{ item }}"
+        plan: start
+        region: de
+        os: debian
+        auto_renew: true
+        project: Shop
+        tags: [web, "env:prod"]
+      loop: [1, 2]
+      register: servers
+
+    - name: Firewall with SSH and web open
+      pirs.cloud.firewall:
+        server: "app-{{ item }}"
+        policy: allowlist
+        rules:
+          - ports: 22
+          - ports: "80,443"
+            proto: both
+            note: web
+      loop: [1, 2]
+
+    - name: Their addresses
+      ansible.builtin.debug:
+        msg: "{{ servers.results | map(attribute='server.ip') | list }}"

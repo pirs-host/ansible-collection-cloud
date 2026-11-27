@@ -1,0 +1,20 @@
+namespace: pirs
+name: cloud
+version: 0.2.0
+readme: README.md
+authors:
+  - PIRS
+description: Manage PIRS (pirs.host) servers and SSH keys, and use them as inventory.
+license:
+  - MIT
+tags:
+  - cloud
+  - infrastructure
+  - hosting
+repository: https://github.com/pirs-host/ansible-collection-cloud
+documentation: https://pirs.host/en/developers/
+homepage: https://pirs.host
+issues: https://github.com/pirs-host/ansible-collection-cloud/issues
+build_ignore:
+  - tests/output
+  - .venv

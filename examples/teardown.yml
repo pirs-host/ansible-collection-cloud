@@ -1,0 +1,15 @@
+---
+- name: Remove everything made by site.yml
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - pirs.cloud.server:
+        name: "app-{{ item }}"
+        state: absent
+      loop: [1, 2]
+    - pirs.cloud.project:
+        name: Shop
+        state: absent
+    - pirs.cloud.ssh_key:
+        name: deploy
+        state: absent

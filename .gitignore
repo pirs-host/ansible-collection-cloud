@@ -1,0 +1,6 @@
+tests/output/
+__pycache__/
+*.pyc
+*.tar.gz
+.pytest_cache/
+.DS_Store

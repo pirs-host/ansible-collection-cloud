@@ -1,0 +1,8 @@
+---
+- name: Account SSH keys (they go on every new server)
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - pirs.cloud.ssh_key:
+        name: deploy
+        public_key: "{{ lookup('ansible.builtin.file', '~/.ssh/id_ed25519.pub') }}"

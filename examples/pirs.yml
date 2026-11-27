@@ -1,0 +1,10 @@
+---
+# inventory: ansible-inventory -i pirs.yml --graph   (file name must end in pirs.yml)
+# groups: pirs_region_*, pirs_plan_*, pirs_os_*, pirs_status_*, pirs_project_<name>, pirs_tag_<tag>
+plugin: pirs.cloud.pirs
+only_running: true
+keyed_groups:
+  - key: pirs_region
+    prefix: dc
+compose:
+  ansible_user: "'root'"
