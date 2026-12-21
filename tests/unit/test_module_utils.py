@@ -46,3 +46,10 @@ def test_client_rejects_bad_keys():
 def test_fingerprint_matches_ssh_keygen_format():
     fp = pirs.ssh_fingerprint("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl x")
     assert fp.startswith("SHA256:") and "=" not in fp
+
+
+def test_corrupt_inventory_is_not_an_empty_account():
+    from ansible_collections.pirs.cloud.plugins.module_utils.pirs import PirsError, checked_items
+    for response in ({}, {"servers": None}, {"servers": [{}]}, {"servers": [{"id": "s1"}, {"id": "s1"}]}):
+        with pytest.raises(PirsError):
+            checked_items(response, "servers")

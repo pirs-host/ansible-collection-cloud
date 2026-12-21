@@ -16,7 +16,7 @@ from ansible.module_utils.six.moves.urllib.parse import quote
 DEFAULT_URL = "https://pirs.host/api/v1"
 
 MESSAGES = {
-    "auth": "the API key was not accepted (wrong, revoked, or the account is blocked); create a new key in the PIRS panel, Settings, API keys",
+    "auth": "the API key was not accepted (wrong, revoked, or the account is blocked); create a new key in the PIRS panel, API, Keys",
     "read_only": "this API key is read-only; use a key with full access to create, change or delete resources",
     "forbidden_role": "the team member who created this key may not do this; use a key of the account owner or a wider role",
     "too_many": "rate limit reached (30 changes or 240 reads per minute per key); retry later",
@@ -62,8 +62,21 @@ class PirsError(Exception):
         self.status, self.code = status, code
 
 
+def checked_items(response, field):
+    items = response.get(field) if isinstance(response, dict) else None
+    if not isinstance(items, list):
+        raise PirsError("PIRS API returned no %s array" % field)
+    seen = set()
+    for item in items:
+        sid = item.get("id") if isinstance(item, dict) else None
+        if not isinstance(sid, str) or not sid or sid in seen:
+            raise PirsError("PIRS API returned a missing or repeated ID in %s" % field)
+        seen.add(sid)
+    return items
+
+
 class PirsClient(object):
-    def __init__(self, api_key, api_url=None, retries=3, retry_wait=1.0, timeout=60, user_agent="ansible-pirs.cloud/0.1"):
+    def __init__(self, api_key, api_url=None, retries=3, retry_wait=1.0, timeout=60, user_agent="ansible-pirs.cloud/0.3.0"):
         if not api_key:
             raise PirsError("PIRS API key is missing: set the PIRS_API_KEY environment variable (or the api_key option)")
         if not api_key.startswith("pirs_"):
@@ -88,6 +101,8 @@ class PirsClient(object):
                 resp = open_url(self.url + path, method=method, data=data, headers=headers, timeout=self.timeout)
                 raw = resp.read()
                 return json.loads(to_text(raw)) if raw else {}
+            except ValueError:
+                raise PirsError("PIRS API returned invalid JSON for %s %s" % (method, path))
             except HTTPError as e:
                 raw = to_text(e.read() or b"")
                 try:
@@ -110,7 +125,7 @@ class PirsClient(object):
 
     # servers
     def servers(self):
-        return self.request("GET", "/servers").get("servers", [])
+        return checked_items(self.request("GET", "/servers"), "servers")
 
     def server(self, sid):
         return self.request("GET", "/servers/" + quote(sid, safe=""))

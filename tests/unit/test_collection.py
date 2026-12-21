@@ -188,3 +188,42 @@ def test_inventory_groups_by_project_and_tag(tmp_path, mock):
     d = json.loads(p.stdout)
     assert d["pirs_project_Shop"]["hosts"] == ["web-1"]
     assert d["pirs_tag_web"]["hosts"] == ["web-1"] and d["pirs_tag_env_prod"]["hosts"] == ["web-1"] and d["pirs_tag_db"]["hosts"] == ["db-1"]
+
+
+def test_read_only_discovery(tmp_path, mock):
+    base = dict(name="web", region="de", plan="start", status="run", ip="192.0.2.2",
+                tags=["prod", "app"], project=dict(id=7, name="shop"), unrelated="omit")
+    mock.servers = {"b": dict(base, id="b"), "a": dict(base, id="a", tags=["app"], project=None),
+                    "c": dict(base, id="c", status="deleted")}
+    rc, result, _ = task(tmp_path, mock, "server_info", {}, check=True)
+    assert rc == 0 and not result["changed"]
+    assert [s["id"] for s in result["servers"]] == ["a", "b"]
+    assert all("unrelated" not in s for s in result["servers"])
+    rc, result, _ = task(tmp_path, mock, "server_info", {"project_id": 7, "tags": ["app", "prod"], "status": "run"})
+    assert rc == 0 and [s["id"] for s in result["servers"]] == ["b"]
+    rc, result, _ = task(tmp_path, mock, "server_info", {"project_id": 0, "region": "de", "tags": ["prod"]})
+    assert rc == 0 and result["servers"] == []
+    rc, result, _ = task(tmp_path, mock, "plan_info", {"line": "regular", "in_stock": True}, check=True)
+    assert rc == 0 and not result["changed"] and result["units"] == "cents"
+    assert list(result["plans"][0]["regions"]) == ["de"]
+    rc, result, _ = task(tmp_path, mock, "plan_info", {"region": "fr", "in_stock": True})
+    assert rc == 0 and result["plans"] == []
+    assert all(method == "GET" for method, *_ in mock.log)
+
+
+def test_private_inventory_never_falls_back(tmp_path, mock):
+    base = dict(name="api", region="de", plan="start", status="run", ip="192.0.2.4",
+                tags=["prod", "app"], project=dict(id=8, name="shop"))
+    net = dict(id=12, ip="10.77.0.3", name="backend", state="applied")
+    mock.servers = {"s1": dict(base, id="s1", networks=[net]), "s2": dict(base, id="s2", networks=[]),
+                    "s3": dict(base, id="s3", networks=[dict(net, state="pending")]),
+                    "s4": dict(base, id="s4", networks=[net], tags=["app"])}
+    inv = tmp_path / "pirs.yml"
+    inv.write_text("plugin: pirs.cloud.pirs\nonly_running: true\nhostname: id\nprivate_network_id: 12\n"
+                   "project_id: 8\ntags: [app, prod]\nregion: de\n")
+    p = subprocess.run([os.path.join(VENV_BIN, "ansible-inventory"), "-i", str(inv), "--list"],
+                       env=env_for(mock), capture_output=True, text=True, timeout=60)
+    assert p.returncode == 0 and TOKEN not in p.stdout + p.stderr
+    hosts = json.loads(p.stdout)["_meta"]["hostvars"]
+    assert list(hosts) == ["s1"]
+    assert "10.77.0.3" in str(hosts["s1"]["ansible_host"]) and "192.0.2.4" in str(hosts["s1"]["pirs_ip"])

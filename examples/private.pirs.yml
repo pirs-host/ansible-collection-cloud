@@ -1,0 +1,10 @@
+---
+# Use your project ID and private network ID. The controller must reach this network.
+plugin: pirs.cloud.pirs
+hostname: id
+only_running: true
+project_id: 7
+private_network_id: 12
+tags:
+  - app
+  - prod

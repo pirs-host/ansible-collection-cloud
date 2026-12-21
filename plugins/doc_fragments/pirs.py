@@ -8,7 +8,7 @@ class ModuleDocFragment(object):
 options:
   api_key:
     description:
-      - PIRS API key (starts with C(pirs_)), made in the panel under Settings, API keys.
+      - PIRS API key (starts with C(pirs_)), made in the panel under API, Keys.
       - A full-access key is needed to create, change or delete resources.
       - Prefer the E(PIRS_API_KEY) environment variable; do not write the key into playbooks.
     type: str

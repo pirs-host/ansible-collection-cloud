@@ -6,3 +6,5 @@ action_groups:
     - ssh_key
     - project
     - firewall
+    - server_info
+    - plan_info

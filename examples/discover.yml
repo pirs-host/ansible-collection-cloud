@@ -1,0 +1,24 @@
+---
+- name: Inspect PIRS without changing the account
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Read the available cloud offers in Germany
+      pirs.cloud.plan_info:
+        line: regular
+        region: de
+        in_stock: true
+      register: catalog
+
+    - name: List running servers
+      pirs.cloud.server_info:
+        status: run
+      register: fleet
+
+    - name: Show counts without disclosing server details
+      ansible.builtin.debug:
+        msg:
+          running: "{{ fleet.servers | length }}"
+          available_plans: "{{ catalog.plans | map(attribute='id') | list }}"
+          price_units: "{{ catalog.units }}"

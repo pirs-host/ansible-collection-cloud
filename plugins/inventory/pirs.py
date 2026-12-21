@@ -11,6 +11,7 @@ description:
   - Reads your servers from the PIRS API and puts them in the inventory, with C(ansible_host) set to the public address.
   - "Groups are C(pirs_region_<region>), C(pirs_plan_<plan>), C(pirs_os_<os>), C(pirs_status_<status>), C(pirs_project_<project name>), C(pirs_tag_<tag>); more with C(keyed_groups) and C(groups)."
   - Host variables C(pirs_id), C(pirs_name), C(pirs_plan), C(pirs_region), C(pirs_os), C(pirs_status), C(pirs_ip), C(pirs_paid_until), C(pirs_auto_renew), C(pirs_project) (name or none), C(pirs_project_id), C(pirs_tags) (list).
+  - C(pirs_networks) lists private network memberships with C(id), C(name), C(ip) and C(state).
   - Needs only a read-only key.
 options:
   plugin:
@@ -32,6 +33,35 @@ options:
     description: Keep only servers whose status is C(run).
     type: bool
     default: false
+  region:
+    description: Keep only servers with this region code.
+    version_added: "0.3.0"
+    type: str
+  plan:
+    description: Keep only servers with this plan ID.
+    version_added: "0.3.0"
+    type: str
+  project_id:
+    description: Keep only servers in this project. Zero selects unassigned servers.
+    version_added: "0.3.0"
+    type: int
+  tags:
+    description: Require all listed tags.
+    version_added: "0.3.0"
+    type: list
+    elements: str
+  hostname:
+    description: Use stable server IDs to avoid duplicate names and host changes after a rename.
+    version_added: "0.3.0"
+    type: str
+    default: name
+    choices: [name, id]
+  private_network_id:
+    description:
+      - Use the address of this private network as C(ansible_host). Only members with state C(applied) and an address are included.
+      - No public address fallback. The controller must be able to reach the private network. C(pirs_ip) remains the public IP.
+    version_added: "0.3.0"
+    type: int
   default_groups:
     description: Add the groups by region, plan, system and status.
     type: bool
@@ -55,6 +85,7 @@ compose:
 import re
 
 from ansible.errors import AnsibleError
+from ansible_collections.pirs.cloud.plugins.module_utils.discovery import select_servers, server_view
 from ansible.plugins.inventory import BaseInventoryPlugin, Cacheable, Constructable
 from ansible_collections.pirs.cloud.plugins.module_utils.pirs import PirsClient, PirsError
 
@@ -71,7 +102,8 @@ class InventoryModule(BaseInventoryPlugin, Constructable, Cacheable):
 
     def _fetch(self):
         try:
-            return PirsClient(self.get_option("api_key"), self.get_option("api_url")).servers()
+            client = PirsClient(self.get_option("api_key"), self.get_option("api_url"))
+            return [server_view(s) for s in client.servers()]
         except PirsError as e:
             raise AnsibleError(str(e))
 
@@ -79,7 +111,7 @@ class InventoryModule(BaseInventoryPlugin, Constructable, Cacheable):
         super(InventoryModule, self).parse(inventory, loader, path, cache)
         self._read_config_data(path)
         self.load_cache_plugin()
-        cache_key = self.get_cache_key(path)
+        cache_key = self.get_cache_key(path) + "_v3"
         use_cache = self.get_option("cache") and cache
         update_cache = self.get_option("cache") and not cache
         servers = None
@@ -93,20 +125,29 @@ class InventoryModule(BaseInventoryPlugin, Constructable, Cacheable):
         if update_cache:
             self._cache[cache_key] = servers
         strict = self.get_option("strict")
-        for s in servers:
-            if not s.get("ip") or s.get("status") == "deleted":
+        network_id = self.get_option("private_network_id")
+        by_id = self.get_option("hostname") == "id"
+        filters = {key: self.get_option(key) for key in ("region", "plan", "project_id", "tags")}
+        if self.get_option("only_running"):
+            filters["status"] = "run"
+        for s in select_servers(servers, **filters):
+            address = s.get("ip")
+            if network_id is not None:
+                address = next((n["ip"] for n in s["networks"]
+                                if n["id"] == network_id and n["state"] == "applied"), None)
+            if not address:
                 continue
-            if self.get_option("only_running") and s.get("status") != "run":
-                continue
-            host = s.get("name") or s["id"]
+            host = s["id"] if by_id else (s.get("name") or s["id"])
             if host in self.inventory.hosts:
                 host = "%s-%s" % (host, s["id"])
+                if host in self.inventory.hosts:
+                    raise AnsibleError("Conflicting inventory names. Set hostname to id or check other inventory sources.")
             self.inventory.add_host(host)
-            self.inventory.set_variable(host, "ansible_host", s["ip"])
+            self.inventory.set_variable(host, "ansible_host", address)
             for k, v in (("id", s.get("id")), ("name", s.get("name")), ("plan", s.get("plan")), ("region", s.get("region")), ("os", s.get("os")),
                          ("status", s.get("status")), ("ip", s.get("ip")), ("paid_until", s.get("paid_until")), ("auto_renew", s.get("auto_renew")),
                          ("project", (s.get("project") or {}).get("name")), ("project_id", (s.get("project") or {}).get("id")),
-                         ("tags", s.get("tags") or [])):
+                         ("tags", s["tags"]), ("networks", s["networks"])):
                 self.inventory.set_variable(host, "pirs_" + k, v)
             if self.get_option("default_groups"):
                 for field in ("region", "plan", "os", "status"):

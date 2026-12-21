@@ -42,6 +42,11 @@ def make_handler(m):
             m.log.append((method, p, body, self.headers.get("Idempotency-Key")))
             if self.headers.get("Authorization") != "Bearer " + TOKEN:
                 return self.send(401, {"error": "auth"})
+            if method == "GET" and p == "/plans":
+                return self.send(200, {"currency": "USD", "units": "cents", "systems": {"debian": "Debian"},
+                                       "plans": [{"id": "start", "line": "regular",
+                                                  "regions": {"de": {"price_month": 690, "in_stock": True},
+                                                              "fr": {"price_month": 590, "in_stock": False}}}]})
             if method == "GET" and p == "/servers":
                 return self.send(200, {"servers": list(m.servers.values())})
             if method == "POST" and p == "/servers":

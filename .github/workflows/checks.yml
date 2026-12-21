@@ -1,0 +1,33 @@
+name: Checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        core: ["2.19", "2.21"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: ansible_collections/pirs/cloud
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python -m pip install "ansible-core~=${{ matrix.core }}.0" pytest
+      - run: python -m pytest tests/unit -q
+        working-directory: ansible_collections/pirs/cloud
+      - run: |
+          ansible-galaxy collection build --output-path "$RUNNER_TEMP"
+          export ANSIBLE_COLLECTIONS_PATH="$RUNNER_TEMP/collections"
+          ansible-galaxy collection install "$RUNNER_TEMP"/pirs-cloud-*.tar.gz -p "$ANSIBLE_COLLECTIONS_PATH" --offline --force
+          ansible-doc pirs.cloud.server_info pirs.cloud.plan_info
+          ansible-doc -t inventory pirs.cloud.pirs
+          ansible-playbook -i localhost, --syntax-check examples/discover.yml
+        working-directory: ansible_collections/pirs/cloud

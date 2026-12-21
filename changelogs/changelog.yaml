@@ -1,0 +1,17 @@
+---
+releases:
+  0.3.0:
+    changes:
+      release_summary: Read-only discovery and private network inventory.
+      minor_changes:
+        - Inventory supports stable ID hostnames, filters and private addresses.
+      bugfixes:
+        - Invalid server lists no longer look like an empty account.
+    modules:
+      - name: server_info
+        description: Find existing PIRS servers.
+        namespace: ""
+      - name: plan_info
+        description: Read regional prices and availability.
+        namespace: ""
+    release_date: "2026-12-21"
