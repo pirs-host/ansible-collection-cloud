@@ -1,6 +1,6 @@
 # PIRS Cloud for Ansible
 
-[Examples](examples/) · [Changelog](CHANGELOG.md) · [API](https://pirs.host/en/developers/) · [Terraform](https://registry.terraform.io/providers/pirs-host/pirs/latest/docs)
+[Ansible Galaxy](https://galaxy.ansible.com/ui/repo/published/pirs/cloud/) · [Examples](examples/) · [Changelog](CHANGELOG.md) · [API](https://pirs.host/en/developers/) · [Terraform](https://registry.terraform.io/providers/pirs-host/pirs/latest/docs)
 
 Discover regional pricing and running machines, build inventory from a PIRS account and manage infrastructure with playbooks.
 
@@ -9,9 +9,12 @@ Discover regional pricing and running machines, build inventory from a PIRS acco
 Use Ansible Core 2.14 or later on the controller.
 
 ```shell
-ansible-galaxy collection install https://github.com/pirs-host/ansible-collection-cloud/releases/download/v0.3.0/pirs-cloud-0.3.0.tar.gz
+ansible-galaxy collection install pirs.cloud:0.3.0
 ansible-doc pirs.cloud.server_info
 ```
+
+For an offline controller, download the [same archive from GitHub](https://github.com/pirs-host/ansible-collection-cloud/releases/download/v0.3.0/pirs-cloud-0.3.0.tar.gz), copy it to the controller and run
+`ansible-galaxy collection install --offline ./pirs-cloud-0.3.0.tar.gz`.
 
 ## A read-only first run
 
